@@ -83,6 +83,13 @@ providers:
     api_key: ${OPENROUTER_API_KEY}
     base_url: https://openrouter.ai/api
 
+  # OpenDesign Go: OpenAI-compatible endpoint (https://go.open-design.ai/).
+  # Example model: deepseek-v4.1-flash.
+  opendesign_go:
+    type: openai_compat
+    api_key: ${OPENDESIGN_GO_API_KEY}
+    base_url: ${OPENDESIGN_GO_BASE_URL:-https://amr-link.open-design.ai/v1}
+
   # A model you serve yourself (SGLang / vLLM / Ollama). Most self-hosted
   # stacks accept any non-empty key, hence the placeholder default.
   local:
