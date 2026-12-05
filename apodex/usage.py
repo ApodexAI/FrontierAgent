@@ -127,9 +127,22 @@ class ContextBreakdown:
             values = {name: getattr(self, name) for name in names}
             values["other"] += actual - estimated
         elif estimated:
+            # Largest-remainder scaling: rounding each bucket independently can
+            # round several of them up past the provider total, which used to
+            # leave ``other`` negative and show a negative "System" category in
+            # ``/context``. Floor first, then hand the leftover tokens to the
+            # largest fractional remainders so every bucket stays non-negative
+            # and the buckets still add up to the exact provider total.
             scale = actual / estimated
-            values = {name: round(getattr(self, name) * scale) for name in names}
-            values["other"] += actual - sum(values.values())
+            raw = {name: getattr(self, name) * scale for name in names}
+            values = {name: int(raw[name]) for name in names}
+            leftover = actual - sum(values.values())
+            for name in sorted(
+                names,
+                key=lambda n: raw[n] - values[n],
+                reverse=True,
+            )[:leftover]:
+                values[name] += 1
         else:
             values = {name: 0 for name in names}
             values["other"] = actual
