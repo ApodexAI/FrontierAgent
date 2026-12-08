@@ -1690,6 +1690,31 @@ def test_grep_context_lines(tmp_path, monkeypatch):
     assert "one" in out and "TARGET" in out and "three" in out   # context window shown
 
 
+def test_grep_single_file_target(tmp_path, monkeypatch):
+    from apodex.local_tools import grep_search
+    monkeypatch.chdir(tmp_path)
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    (sub / "notes.txt").write_text("first\nTARGET line\nlast\n")
+    out = asyncio.run(grep_search.ainvoke({"pattern": "TARGET", "path": "sub/notes.txt"}))
+    assert "notes.txt:2: TARGET line" in out
+    matched_glob = asyncio.run(
+        grep_search.ainvoke({"pattern": "TARGET", "path": "sub/notes.txt", "glob": "*.txt"}),
+    )
+    assert "notes.txt:2: TARGET line" in matched_glob
+    nonmatching_glob = asyncio.run(
+        grep_search.ainvoke({"pattern": "TARGET", "path": "sub/notes.txt", "glob": "*.py"}),
+    )
+    assert "No matches" in nonmatching_glob
+
+
+def test_grep_nonexistent_path_returns_error(tmp_path, monkeypatch):
+    from apodex.local_tools import grep_search
+    monkeypatch.chdir(tmp_path)
+    out = asyncio.run(grep_search.ainvoke({"pattern": "TARGET", "path": "missing.txt"}))
+    assert out.startswith("Error:") and "does not exist" in out
+
+
 # ── Tier 2: todo single-in_progress ──────────────────────────────────────────
 def test_todo_single_in_progress():
     from apodex.todo import _parse
