@@ -108,7 +108,11 @@ def _local_grep(
                     break
 
         if file_matches:
-            rel = fpath.relative_to(search_path) if fpath.is_relative_to(search_path) else fpath
+            rel = (
+                fpath.name
+                if search_path.is_file()
+                else str(fpath.relative_to(search_path) if fpath.is_relative_to(search_path) else fpath)
+            )
             results.append(f"## {rel}\n" + "\n".join(file_matches))
 
         if match_count >= max_results:
@@ -165,10 +169,14 @@ async def grep_search(
         if sandbox_available() and not local_allowed:
             sandbox = get_sandbox()
 
-            # Build grep command
-            cmd = f"grep -rn --include='*' -E {_shell_quote(pattern)} {_shell_quote(path)}"
-            if glob:
-                cmd = f"grep -rn --include={_shell_quote(glob)} -E {_shell_quote(pattern)} {_shell_quote(path)}"
+            # Build grep command. Use ``-e`` and ``--`` so patterns or paths
+            # starting with ``-`` (e.g. CLI flags like ``--timeout``) are not
+            # parsed as grep options.
+            include_arg = _shell_quote(glob) if glob else "'*'"
+            cmd = (
+                f"grep -rn --include={include_arg} -E "
+                f"-e {_shell_quote(pattern)} -- {_shell_quote(path)}"
+            )
             if context_lines > 0:
                 cmd = cmd.replace("grep -rn", f"grep -rn -C {context_lines}")
             # Same rule as ``_local_grep``: the spill store stays out of ordinary

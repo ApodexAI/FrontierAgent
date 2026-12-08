@@ -360,6 +360,8 @@ async def grep_search(
     import re as _re
 
     base = os.path.realpath(path if os.path.isabs(path) else os.path.join(os.getcwd(), path))
+    if not os.path.exists(base):
+        return f"Error: path '{path}' does not exist"
     try:
         rx = _re.compile(pattern)
     except _re.error as exc:
@@ -367,35 +369,42 @@ async def grep_search(
     n_ctx = max(0, int(context_lines))
     capped = f"\n… [capped at {max_results} lines — narrow the pattern/path or raise max_results]"
     out: list[str] = []
-    for root, files in _walk_pruned(base):
-        for f in files:
-            if glob and not fnmatch.fnmatch(f, glob):
-                continue
-            full = os.path.join(root, f)
-            try:
-                if os.path.getsize(full) > _MAX_GREP_FILE_BYTES:
-                    continue  # skip very large files (data dumps / minified bundles)
-                with open(full, "rb") as fb:
-                    if b"\x00" in fb.read(4096):
-                        continue  # binary
-                with open(full, encoding="utf-8", errors="replace") as fh:
-                    flines = fh.read().splitlines()
-            except Exception:
-                continue
-            rel = os.path.relpath(full, base)
-            for i, line in enumerate(flines, 1):
-                if not rx.search(line):
+
+    def _iter_targets() -> Iterator[tuple[str, str]]:
+        if os.path.isfile(base):
+            yield base, os.path.basename(base)
+            return
+        for root, files in _walk_pruned(base):
+            for f in files:
+                if glob and not fnmatch.fnmatch(f, glob):
                     continue
-                if n_ctx:
-                    lo, hi = max(1, i - n_ctx), min(len(flines), i + n_ctx)
-                    for j in range(lo, hi + 1):
-                        sep = ":" if j == i else "-"
-                        out.append(f"{rel}:{j}{sep} {flines[j - 1].rstrip()[:200]}")
-                    out.append("--")
-                else:
-                    out.append(f"{rel}:{i}: {line.rstrip()[:200]}")
-                if len(out) >= max_results:
-                    return "\n".join(out) + capped
+                full = os.path.join(root, f)
+                yield full, os.path.relpath(full, base)
+
+    for full, rel in _iter_targets():
+        try:
+            if os.path.getsize(full) > _MAX_GREP_FILE_BYTES:
+                continue  # skip very large files (data dumps / minified bundles)
+            with open(full, "rb") as fb:
+                if b"\x00" in fb.read(4096):
+                    continue  # binary
+            with open(full, encoding="utf-8", errors="replace") as fh:
+                flines = fh.read().splitlines()
+        except Exception:
+            continue
+        for i, line in enumerate(flines, 1):
+            if not rx.search(line):
+                continue
+            if n_ctx:
+                lo, hi = max(1, i - n_ctx), min(len(flines), i + n_ctx)
+                for j in range(lo, hi + 1):
+                    sep = ":" if j == i else "-"
+                    out.append(f"{rel}:{j}{sep} {flines[j - 1].rstrip()[:200]}")
+                out.append("--")
+            else:
+                out.append(f"{rel}:{i}: {line.rstrip()[:200]}")
+            if len(out) >= max_results:
+                return "\n".join(out) + capped
     return "\n".join(out) if out else f"No matches for {pattern!r} under {path}"
 
 
