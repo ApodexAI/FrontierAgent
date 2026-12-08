@@ -1698,6 +1698,14 @@ def test_grep_single_file_target(tmp_path, monkeypatch):
     (sub / "notes.txt").write_text("first\nTARGET line\nlast\n")
     out = asyncio.run(grep_search.ainvoke({"pattern": "TARGET", "path": "sub/notes.txt"}))
     assert "notes.txt:2: TARGET line" in out
+    matched_glob = asyncio.run(
+        grep_search.ainvoke({"pattern": "TARGET", "path": "sub/notes.txt", "glob": "*.txt"}),
+    )
+    assert "notes.txt:2: TARGET line" in matched_glob
+    nonmatching_glob = asyncio.run(
+        grep_search.ainvoke({"pattern": "TARGET", "path": "sub/notes.txt", "glob": "*.py"}),
+    )
+    assert "No matches" in nonmatching_glob
 
 
 def test_grep_nonexistent_path_returns_error(tmp_path, monkeypatch):

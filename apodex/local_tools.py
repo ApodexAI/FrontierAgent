@@ -372,7 +372,9 @@ async def grep_search(
 
     def _iter_targets() -> Iterator[tuple[str, str]]:
         if os.path.isfile(base):
-            yield base, os.path.basename(base)
+            name = os.path.basename(base)
+            if not glob or fnmatch.fnmatch(name, glob):
+                yield base, name
             return
         for root, files in _walk_pruned(base):
             for f in files:
