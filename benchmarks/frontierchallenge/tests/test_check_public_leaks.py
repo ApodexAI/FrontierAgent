@@ -21,6 +21,9 @@ from reference_archive import ARCHIVES, pack, strip  # noqa: E402
 
 PASSWORD = "test-password"
 SECRET_VALUE = "47.858881"
+# A computed result written in scientific notation; the decimal/exponent split
+# used to make it invisible to DISTINCTIVE_NUMBER.
+SCIENTIFIC_SECRET_VALUE = f"6.{22014076}e23"
 # Stated in the instruction only.
 STATED_ONLY_VALUE = "0.01592"
 # Present in environment/data only.
@@ -45,6 +48,7 @@ def build_task(root: Path, name: str = "task_001_demo") -> Path:
     )
     (task / "tests" / "expected_output" / "answer.md").write_text(
         f"gamma = {SECRET_VALUE} wt%\n"
+        f"delta = {SCIENTIFIC_SECRET_VALUE} wt%\n"
     )
     (task / "environment" / "data" / "in.csv").write_text(f"x\n{INPUT_ONLY_VALUE}\n")
     return task
@@ -99,6 +103,15 @@ def test_catches_a_reference_value_pasted_into_public_metadata(sealed_tree: Path
     assert result.returncode == 1
     assert "value-crossover" in result.stderr
     assert SECRET_VALUE in result.stderr
+
+
+def test_catches_a_scientific_notation_reference_value(sealed_tree: Path) -> None:
+    metadata = sealed_tree / "tasks" / "task_001_demo" / "task.public.json"
+    metadata.write_text(f'{{"expected_delta": {SCIENTIFIC_SECRET_VALUE}}}\n')
+    result = run_gate(sealed_tree)
+    assert result.returncode == 1
+    assert "value-crossover" in result.stderr
+    assert SCIENTIFIC_SECRET_VALUE in result.stderr
 
 
 def test_catches_an_unsealed_answer_directory(sealed_tree: Path) -> None:
