@@ -80,8 +80,10 @@ ANSWER_IDIOMS = (
 )
 
 # A number with four or more decimal places is a computed result, not a round
-# constant an instruction would legitimately state.
-DISTINCTIVE_NUMBER = re.compile(r"(?<![\w.])(\d+\.\d{4,})(?![\w])")
+# constant an instruction would legitimately state. The optional exponent keeps
+# scientific-notation values (a decimal mantissa followed by an exponent) from
+# escaping the gate entirely.
+DISTINCTIVE_NUMBER = re.compile(r"(?<![\w.])(\d+\.\d{4,}(?:[eE][+-]?\d+)?)(?![\w])")
 
 TEXT_SUFFIXES = {
     ".md", ".txt", ".py", ".yaml", ".yml", ".json", ".toml", ".csv", ".tsv",
