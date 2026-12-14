@@ -94,6 +94,8 @@ cp .env.example .env
 # results per query. It is keyless and rate-limited by default; with
 # KEENABLE_API_KEY, searches go through your Keenable account with higher
 # limits and use that account's credits.
+# For Sofya search set WEB_SEARCH_PROVIDER=sofya and SOFYA_API_KEY; it returns
+# up to 20 results per query and uses that account's credits.
 # Page fetch uses JINA_API_KEY.
 
 # Interactive TUI, Stateful ReAct, against another repository

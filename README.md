@@ -175,6 +175,14 @@ account with higher limits and use that account's
 per query and does not support the tool's custom region, language, or time
 filters; choose Serper when those are needed.
 
+Set `WEB_SEARCH_PROVIDER=sofya` to use the
+[Sofya search API](https://sofya.co/docs) for `web_search` instead. It
+requires `SOFYA_API_KEY`, created in the [dashboard](https://sofya.co/dashboard);
+each query is sent to https://sofya.co and uses that account's credits. Sofya
+returns up to 20 results per query and supports the tool's past day, week,
+month, and year time filters, but not custom region or language; choose Serper
+when those are needed.
+
 Start the TUI:
 
 ```bash

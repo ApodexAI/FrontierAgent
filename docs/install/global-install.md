@@ -79,6 +79,9 @@ way; it supports up to 50 results per query. Without a key it uses Keenable's
 keyless, rate-limited endpoint. With `KEENABLE_API_KEY` set, searches go
 through your Keenable account with higher limits and use that account's
 credits.
+`WEB_SEARCH_PROVIDER=sofya` selects the Sofya search API in the same way; it
+supports up to 20 results per query and requires `SOFYA_API_KEY` in this file.
+Each query is sent to https://sofya.co and uses that account's credits.
 `APODEX_ENV_FILE=/path/to/file` points the CLI at a different file.
 
 Rules for the file:
