@@ -21,6 +21,7 @@ from plugins.tools._parallel_search import (
     valid_search_provider,
 )
 from plugins.tools._single_flight import SingleFlightCoalescer
+from plugins.tools._sofya_search import sofya_search_batch
 
 logger = logging.getLogger(__name__)
 
@@ -465,9 +466,14 @@ async def web_search(
 
     provider = selected_search_provider()
     if not valid_search_provider(provider):
-        return "Error: WEB_SEARCH_PROVIDER must be 'serper', 'parallel', or 'keenable'."
-    if provider in ("parallel", "keenable"):
-        search_batch = keenable_search_batch if provider == "keenable" else parallel_search_batch
+        return "Error: WEB_SEARCH_PROVIDER must be 'serper', 'parallel', 'keenable', or 'sofya'."
+    if provider in ("parallel", "keenable", "sofya"):
+        if provider == "sofya":
+            search_batch = sofya_search_batch
+        else:
+            search_batch = (
+                keenable_search_batch if provider == "keenable" else parallel_search_batch
+            )
         datas = await search_batch(
             queries,
             num_results=num_results,
@@ -509,7 +515,7 @@ async def web_search(
 def _format_parallel_query_results(
     queries: list[str], datas: list[dict], max_results: int,
 ) -> str:
-    """Keep the canonical query-labelled output for Parallel MCP and Keenable batches."""
+    """Keep the canonical query-labelled output for Parallel MCP, Keenable, and Sofya batches."""
     seen_urls: set[str] = set()
     blocks: list[str] = []
     for query, data in zip(queries, datas, strict=False):

@@ -127,6 +127,25 @@ def test_search_credentials_are_checked_when_the_profile_binds_the_web_tools():
     assert keenable.ok
     assert [issue.code for issue in keenable.warnings] == ["missing_jina_api_key"]
 
+    sofya = inspect_runtime_config(
+        cfg,
+        profile=_profile(tool_names=_WEB_TOOLS),
+        environ={"WEB_SEARCH_PROVIDER": "sofya"},
+    )
+    # Keyed like Serper: a missing key warns and never blocks startup.
+    assert sofya.ok
+    assert [issue.code for issue in sofya.warnings] == [
+        "missing_sofya_api_key", "missing_jina_api_key",
+    ]
+
+    sofya_with_key = inspect_runtime_config(
+        cfg,
+        profile=_profile(tool_names=_WEB_TOOLS),
+        environ={"WEB_SEARCH_PROVIDER": "sofya", "SOFYA_API_KEY": "sofya_live_test"},
+    )
+    assert sofya_with_key.ok
+    assert [issue.code for issue in sofya_with_key.warnings] == ["missing_jina_api_key"]
+
     invalid_provider = inspect_runtime_config(
         cfg,
         profile=_profile(tool_names=_WEB_TOOLS),
