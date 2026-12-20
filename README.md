@@ -175,6 +175,15 @@ account with higher limits and use that account's
 per query and does not support the tool's custom region, language, or time
 filters; choose Serper when those are needed.
 
+Set `WEB_SEARCH_PROVIDER=searchapi` and `SEARCHAPI_API_KEY` to send
+`web_search` to Google through [SearchApi](https://www.searchapi.io/docs/google).
+Region and language pass through, and the `qdr:h` to `qdr:y` time filters map
+to SearchApi's time periods. Google returns up to 10 results per page, so
+larger counts read up to five pages (one request each). Many Google links
+arrive as `google.com/goto` redirects that open the page in a browser; the
+domain filters check those results against the destination domain SearchApi
+reports.
+
 Start the TUI:
 
 ```bash

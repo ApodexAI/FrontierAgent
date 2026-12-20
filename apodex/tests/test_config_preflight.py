@@ -127,6 +127,25 @@ def test_search_credentials_are_checked_when_the_profile_binds_the_web_tools():
     assert keenable.ok
     assert [issue.code for issue in keenable.warnings] == ["missing_jina_api_key"]
 
+    searchapi_without_key = inspect_runtime_config(
+        cfg,
+        profile=_profile(tool_names=_WEB_TOOLS),
+        environ={"WEB_SEARCH_PROVIDER": "searchapi"},
+    )
+    assert searchapi_without_key.ok
+    assert [issue.code for issue in searchapi_without_key.warnings] == [
+        "missing_searchapi_api_key", "missing_jina_api_key",
+    ]
+    assert "warning: SEARCHAPI_API_KEY" in format_runtime_config_status(searchapi_without_key)
+
+    searchapi = inspect_runtime_config(
+        cfg,
+        profile=_profile(tool_names=_WEB_TOOLS),
+        environ={"WEB_SEARCH_PROVIDER": "searchapi", "SEARCHAPI_API_KEY": "search-secret"},
+    )
+    assert searchapi.ok
+    assert [issue.code for issue in searchapi.warnings] == ["missing_jina_api_key"]
+
     invalid_provider = inspect_runtime_config(
         cfg,
         profile=_profile(tool_names=_WEB_TOOLS),

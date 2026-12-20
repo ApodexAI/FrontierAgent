@@ -79,6 +79,9 @@ way; it supports up to 50 results per query. Without a key it uses Keenable's
 keyless, rate-limited endpoint. With `KEENABLE_API_KEY` set, searches go
 through your Keenable account with higher limits and use that account's
 credits.
+`WEB_SEARCH_PROVIDER=searchapi` with `SEARCHAPI_API_KEY` searches Google
+through SearchApi; region, language and the `qdr:` time filters are supported,
+and counts above 10 read up to five pages per query.
 `APODEX_ENV_FILE=/path/to/file` points the CLI at a different file.
 
 Rules for the file:
