@@ -94,6 +94,9 @@ cp .env.example .env
 # results per query. It is keyless and rate-limited by default; with
 # KEENABLE_API_KEY, searches go through your Keenable account with higher
 # limits and use that account's credits.
+# For SearchApi set WEB_SEARCH_PROVIDER=searchapi and SEARCHAPI_API_KEY; it
+# searches Google with region, language and qdr: time filters, reading up to
+# five pages of 10 results per query.
 # Page fetch uses JINA_API_KEY.
 
 # Interactive TUI, Stateful ReAct, against another repository

@@ -30,7 +30,8 @@ from plugins.tools._parallel_search import (
     selected_search_provider,
     valid_search_provider,
 )
-from plugins.tools.web_search import is_snippet_blocked_result
+from plugins.tools._searchapi_search import searchapi_search_batch
+from plugins.tools.web_search import filter_url, is_snippet_blocked_result
 
 logger = logging.getLogger(__name__)
 
@@ -285,16 +286,22 @@ async def web_search_aligned(
 
     provider = selected_search_provider()
     if not valid_search_provider(provider):
-        return "[ERROR]: WEB_SEARCH_PROVIDER must be 'serper', 'parallel', or 'keenable'."
-    if provider in ("parallel", "keenable"):
-        backend = "Keenable search" if provider == "keenable" else "Parallel Search MCP"
+        return (
+            "[ERROR]: WEB_SEARCH_PROVIDER must be 'serper', 'parallel', "
+            "'keenable', or 'searchapi'."
+        )
+    if provider in ("parallel", "keenable", "searchapi"):
+        backend, search_batch = {
+            "parallel": ("Parallel Search MCP", parallel_search_batch),
+            "keenable": ("Keenable search", keenable_search_batch),
+            "searchapi": ("SearchApi search", searchapi_search_batch),
+        }[provider]
         if location is not None or page not in (None, 1) or autocorrect is not None:
             return (
                 f"[ERROR]: {backend} does not support location, page, or "
                 "autocorrect options. Select Serper to use those search options."
             )
         result_limit = 10 if num is None else max(1, min(num, 100))
-        search_batch = keenable_search_batch if provider == "keenable" else parallel_search_batch
         datas = await search_batch(
             queries,
             num_results=result_limit,
@@ -310,7 +317,7 @@ async def web_search_aligned(
             displayed = 0
             for item in data.get("organic", []):
                 link = item.get("link", "")
-                if _is_banned_url(link) or is_snippet_blocked_result(item):
+                if _is_banned_url(filter_url(item)) or is_snippet_blocked_result(item):
                     continue
                 if link and link in seen_urls:
                     continue

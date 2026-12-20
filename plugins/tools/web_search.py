@@ -20,6 +20,7 @@ from plugins.tools._parallel_search import (
     selected_search_provider,
     valid_search_provider,
 )
+from plugins.tools._searchapi_search import is_google_redirect, searchapi_search_batch
 from plugins.tools._single_flight import SingleFlightCoalescer
 
 logger = logging.getLogger(__name__)
@@ -239,6 +240,20 @@ def _snippet_content_blocked(host: str, title: str, snippet: str) -> bool:
     return any(p in hay for p in phrases)
 
 
+def filter_url(result: dict) -> str:
+    """URL the display filters check for one organic result.
+
+    SearchApi rows whose link is an opaque ``google.com/goto`` redirect carry
+    the destination host in ``domain``; filtering the redirect itself would
+    let blocked hosts through.
+    """
+    link = result.get("link", "")
+    domain = result.get("domain")
+    if domain and is_google_redirect(link):
+        return f"https://{domain}/"
+    return link
+
+
 def is_snippet_blocked_result(result: dict) -> bool:
     """Apply the env-configured domain + title/snippet phrase filter.
 
@@ -246,7 +261,7 @@ def is_snippet_blocked_result(result: dict) -> bool:
     their own URL filtering and output format while still honoring
     ``WEB_SNIPPET_BLOCK_DOMAINS`` + ``WEB_SNIPPET_BLOCK_PHRASES``.
     """
-    link = result.get("link", "")
+    link = filter_url(result)
     target = link if "://" in link else f"https://{link}"
     host = (urlsplit(target).hostname or "").lower()
     return _snippet_content_blocked(
@@ -262,8 +277,7 @@ def _result_filtered(r: dict, blocked: frozenset[str]) -> bool:
     Combines the URL blacklist (built-in low-value ∪ operator extra) with
     the domain-scoped snippet/title content filter.
     """
-    link = r.get("link", "")
-    if _domain_matches(link, blocked):
+    if _domain_matches(filter_url(r), blocked):
         return True
     return is_snippet_blocked_result(r)
 
@@ -465,9 +479,13 @@ async def web_search(
 
     provider = selected_search_provider()
     if not valid_search_provider(provider):
-        return "Error: WEB_SEARCH_PROVIDER must be 'serper', 'parallel', or 'keenable'."
-    if provider in ("parallel", "keenable"):
-        search_batch = keenable_search_batch if provider == "keenable" else parallel_search_batch
+        return "Error: WEB_SEARCH_PROVIDER must be 'serper', 'parallel', 'keenable', or 'searchapi'."
+    if provider in ("parallel", "keenable", "searchapi"):
+        search_batch = {
+            "parallel": parallel_search_batch,
+            "keenable": keenable_search_batch,
+            "searchapi": searchapi_search_batch,
+        }[provider]
         datas = await search_batch(
             queries,
             num_results=num_results,
@@ -509,7 +527,7 @@ async def web_search(
 def _format_parallel_query_results(
     queries: list[str], datas: list[dict], max_results: int,
 ) -> str:
-    """Keep the canonical query-labelled output for Parallel MCP and Keenable batches."""
+    """Keep the canonical query-labelled output for Parallel MCP, Keenable and SearchApi batches."""
     seen_urls: set[str] = set()
     blocks: list[str] = []
     for query, data in zip(queries, datas, strict=False):

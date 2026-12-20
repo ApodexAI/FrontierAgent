@@ -362,6 +362,24 @@ def test_exported_keenable_key_is_forwarded_with_the_provider_from_dotenv(
     assert "keen-exported-secret" not in " ".join(names)
 
 
+def test_exported_searchapi_key_is_forwarded_with_the_provider_from_dotenv(
+    launch, monkeypatch,
+) -> None:
+    _write(launch / ".env", "WEB_SEARCH_PROVIDER=searchapi\nSEARCHAPI_API_KEY=\n")
+    # Recorded first so teardown also removes the value .env loads.
+    monkeypatch.setenv("WEB_SEARCH_PROVIDER", "")
+    monkeypatch.delenv("WEB_SEARCH_PROVIDER")
+    monkeypatch.setenv("SEARCHAPI_API_KEY", "searchapi-exported-secret")
+
+    resolution = load_environment()
+    names = resolution.forwarded_names()
+
+    assert "SEARCHAPI_API_KEY" not in resolution.file_names  # blank in .env
+    assert "WEB_SEARCH_PROVIDER" in names  # selected in .env
+    assert "SEARCHAPI_API_KEY" in names  # well-known and exported
+    assert "searchapi-exported-secret" not in " ".join(names)
+
+
 def test_empty_resolution_forwards_only_exported_well_known_names(monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_MODEL", "m")
     monkeypatch.setenv("WEB_SEARCH_PROVIDER", "parallel")

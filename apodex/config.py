@@ -223,10 +223,15 @@ def inspect_runtime_config(
         env=env,
     )
     search_provider = (env.get("WEB_SEARCH_PROVIDER") or "serper").strip().lower()
-    if "web_search" in tool_names and search_provider not in {"serper", "parallel", "keenable"}:
+    if "web_search" in tool_names and search_provider not in {
+        "serper", "parallel", "keenable", "searchapi",
+    }:
         issues.append(RuntimeConfigIssue(
             code="invalid_web_search_provider",
-            message="WEB_SEARCH_PROVIDER must be set to 'serper', 'parallel', or 'keenable'.",
+            message=(
+                "WEB_SEARCH_PROVIDER must be set to 'serper', 'parallel', "
+                "'keenable', or 'searchapi'."
+            ),
             env_var="WEB_SEARCH_PROVIDER",
         ))
     if (
@@ -244,6 +249,20 @@ def inspect_runtime_config(
             # A warning, not a blocker: web_search is one of seven tools these
             # profiles bind, so a local coding session has no use for the key
             # and must not be refused a startup over it.
+            blocking=False,
+        ))
+    if (
+        "web_search" in tool_names
+        and search_provider == "searchapi"
+        and not _configured(env.get("SEARCHAPI_API_KEY"))
+    ):
+        issues.append(RuntimeConfigIssue(
+            code="missing_searchapi_api_key",
+            message=(
+                "SEARCHAPI_API_KEY is not set; web_search will return an error "
+                "instead of results for every query this session makes."
+            ),
+            env_var="SEARCHAPI_API_KEY",
             blocking=False,
         ))
     if "web_fetch" in tool_names and not _configured(env.get("JINA_API_KEY")):
