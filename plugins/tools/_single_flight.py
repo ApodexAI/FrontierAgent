@@ -85,10 +85,18 @@ class SingleFlightCoalescer:
         try:
             result = await fn()
         except BaseException as exc:
-            async with self._lock:
-                self._inflight.pop(key, None)
+            # Pop synchronously without awaiting _lock so a second cancellation
+            # cannot strand an unresolved future in _inflight.
+            self._inflight.pop(key, None)
             if not fut.done():
-                fut.set_exception(exc)
+                # Do not inject CancelledError into coalesced followers: they
+                # only catch Exception and must fall back to their own fn.
+                follower_exc: BaseException = (
+                    RuntimeError("single-flight leader cancelled")
+                    if isinstance(exc, asyncio.CancelledError)
+                    else exc
+                )
+                fut.set_exception(follower_exc)
                 # Retrieve eagerly so a leader failure with no waiting follower
                 # doesn't log "Future exception was never retrieved".
                 fut.exception()
