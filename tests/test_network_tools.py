@@ -244,3 +244,107 @@ async def test_dns_rebinding_cannot_reach_a_private_address(
     assert dial_url == "http://93.184.216.34/secret"   # not the rebound private IP
     assert headers["Host"] == "rebind.test"
     assert calls["n"] == 1                             # resolved once, then pinned
+
+
+async def test_scrape_cache_leader_cancellation_falls_back_in_follower() -> None:
+    """Cancelling the leader must not inject CancelledError into coalesced followers."""
+    import asyncio
+
+    from plugins.tools._scrape_cache import ScrapeResultCache
+
+    cache = ScrapeResultCache()
+    started = asyncio.Event()
+    follower_calls = 0
+
+    async def leader_fn() -> str:
+        started.set()
+        await asyncio.sleep(10)
+        return "leader-body"
+
+    async def follower_fn() -> str:
+        nonlocal follower_calls
+        follower_calls += 1
+        return "follower-fallback-body"
+
+    leader_task = asyncio.create_task(
+        cache.get_or_scrape("https://example.com/a", leader_fn),
+    )
+    await started.wait()
+    follower_task = asyncio.create_task(
+        cache.get_or_scrape("https://example.com/a", follower_fn),
+    )
+    await asyncio.sleep(0)
+
+    leader_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await leader_task
+
+    assert await follower_task == "follower-fallback-body"
+    assert follower_calls == 1
+    assert cache._inflight == {}
+
+
+async def test_single_flight_leader_cancellation_falls_back_in_follower() -> None:
+    """Cancelling the leader lets coalesced followers recover via their own fn."""
+    import asyncio
+
+    from plugins.tools._single_flight import SingleFlightCoalescer
+
+    coalescer = SingleFlightCoalescer("web_search")
+    started = asyncio.Event()
+    follower_calls = 0
+
+    async def leader_fn() -> str:
+        started.set()
+        await asyncio.sleep(10)
+        return "leader-search"
+
+    async def follower_fn() -> str:
+        nonlocal follower_calls
+        follower_calls += 1
+        return "follower-search-fallback"
+
+    leader_task = asyncio.create_task(coalescer.run("q:test", leader_fn))
+    await started.wait()
+    follower_task = asyncio.create_task(coalescer.run("q:test", follower_fn))
+    await asyncio.sleep(0)
+
+    leader_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await leader_task
+
+    assert await follower_task == "follower-search-fallback"
+    assert follower_calls == 1
+    assert coalescer.stats()["inflight"] == 0
+
+
+async def test_single_flight_follower_cancellation_does_not_cancel_leader() -> None:
+    """Cancelling a follower still cancels that follower while the leader completes."""
+    import asyncio
+
+    from plugins.tools._single_flight import SingleFlightCoalescer
+
+    coalescer = SingleFlightCoalescer("web_search")
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def leader_fn() -> str:
+        started.set()
+        await release.wait()
+        return "leader-ok"
+
+    async def follower_fn() -> str:
+        raise AssertionError("cancelled follower must not run fallback")
+
+    leader_task = asyncio.create_task(coalescer.run("q:shield", leader_fn))
+    await started.wait()
+    follower_task = asyncio.create_task(coalescer.run("q:shield", follower_fn))
+    await asyncio.sleep(0)
+
+    follower_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await follower_task
+
+    release.set()
+    assert await leader_task == "leader-ok"
+    assert coalescer.stats()["inflight"] == 0
