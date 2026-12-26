@@ -17,6 +17,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from frontier_agent.infra.search_provider import (
+    PROVIDER_ERROR,
+    contextdev_key,
+    selected_search_provider,
+    valid_search_provider,
+)
+
 if TYPE_CHECKING:
     from apodex.profiles import AgentProfile
 
@@ -222,12 +229,23 @@ def inspect_runtime_config(
         mode=active_mode,
         env=env,
     )
-    search_provider = (env.get("WEB_SEARCH_PROVIDER") or "serper").strip().lower()
-    if "web_search" in tool_names and search_provider not in {"serper", "parallel", "keenable"}:
+    search_provider = selected_search_provider(env)
+    if "web_search" in tool_names and not valid_search_provider(search_provider):
         issues.append(RuntimeConfigIssue(
             code="invalid_web_search_provider",
-            message="WEB_SEARCH_PROVIDER must be set to 'serper', 'parallel', or 'keenable'.",
+            message=PROVIDER_ERROR,
             env_var="WEB_SEARCH_PROVIDER",
+        ))
+    if (
+        "web_search" in tool_names
+        and search_provider == "contextdev"
+        and not contextdev_key(env)
+    ):
+        issues.append(RuntimeConfigIssue(
+            code="missing_context_dev_api_key",
+            message="CONTEXT_DEV_API_KEY is missing or invalid; Context.dev searches will fail.",
+            env_var="CONTEXT_DEV_API_KEY",
+            blocking=False,
         ))
     if (
         "web_search" in tool_names

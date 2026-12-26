@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 from contextlib import suppress
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
@@ -13,6 +12,7 @@ from uuid import uuid4
 
 import httpx
 
+from frontier_agent.infra.search_provider import selected_search_provider, valid_search_provider
 from frontier_agent.infra.session_context import get_task_session_id
 from frontier_agent.infra.usage_meter import record_api_request
 
@@ -21,18 +21,6 @@ logger = logging.getLogger(__name__)
 _MCP_URL = "https://search.parallel.ai/mcp"
 _INITIAL_PROTOCOL_VERSION = "2025-03-26"
 _ANONYMOUS_MAX_RESULTS = 10
-_PROVIDER_NAMES = frozenset({"serper", "parallel", "keenable"})
-
-
-def selected_search_provider() -> str:
-    """Return the explicit search backend, keeping Serper as the default."""
-    return (os.getenv("WEB_SEARCH_PROVIDER") or "serper").strip().lower()
-
-
-def valid_search_provider(value: str | None = None) -> bool:
-    """Whether the selected backend is supported."""
-    provider = selected_search_provider() if value is None else value.strip().lower()
-    return provider in _PROVIDER_NAMES
 
 
 def _user_agent() -> str:

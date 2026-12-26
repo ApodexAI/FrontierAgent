@@ -362,6 +362,15 @@ def test_exported_keenable_key_is_forwarded_with_the_provider_from_dotenv(
     assert "keen-exported-secret" not in " ".join(names)
 
 
+def test_contextdev_exports_are_forwarded_only_when_selected() -> None:
+    env = {"CONTEXT_DEV_API_KEY": "fixture-key"}
+    assert not EnvResolution.empty().forwarded_names(env)
+    env["WEB_SEARCH_PROVIDER"] = " ContextDev "
+    assert set(EnvResolution.empty().forwarded_names(env)) == {
+        "WEB_SEARCH_PROVIDER", "CONTEXT_DEV_API_KEY",
+    }
+
+
 def test_empty_resolution_forwards_only_exported_well_known_names(monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_MODEL", "m")
     monkeypatch.setenv("WEB_SEARCH_PROVIDER", "parallel")

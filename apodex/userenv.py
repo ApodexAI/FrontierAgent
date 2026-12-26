@@ -35,6 +35,8 @@ from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from frontier_agent.infra.search_provider import selected_search_provider
+
 USER_ENV_FILE_VAR = "APODEX_ENV_FILE"
 _API_KEY_SUFFIX = "_API_KEY"
 _BASE_URL_SUFFIX = "_BASE_URL"
@@ -111,6 +113,9 @@ class EnvResolution:
         """
         env = os.environ if environ is None else environ
         candidates = dict.fromkeys((*self.file_names, *FORWARDED_RUNTIME_VARS))
+        # Do not expose an exported Context.dev key to an unrelated container.
+        if selected_search_provider(env) == "contextdev":
+            candidates.update(dict.fromkeys(("WEB_SEARCH_PROVIDER", "CONTEXT_DEV_API_KEY")))
         return tuple(name for name in candidates if name in env)
 
 
