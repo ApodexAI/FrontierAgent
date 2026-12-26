@@ -12,8 +12,10 @@ import httpx
 
 from frontier_agent.core.tool import tool
 from frontier_agent.infra.config import get_config
+from frontier_agent.infra.search_provider import PROVIDER_ERROR
 from frontier_agent.infra.usage_meter import record_api_request
 from plugins.tools._coerce import coerce_json_list
+from plugins.tools._contextdev_search import contextdev_search_batch, distinct_queries
 from plugins.tools._keenable_search import keenable_search_batch
 from plugins.tools._parallel_search import (
     parallel_search_batch,
@@ -365,7 +367,9 @@ async def _do_web_search(
     return {}
 
 
-def _format_results(data: dict, max_organic: int | None = None) -> str:
+def _format_results(
+    data: dict, max_organic: int | None = None, *, show_dates: bool = False,
+) -> str:
     """Format Serper response into readable text with all result types.
 
     ``max_organic`` caps the number of organic results displayed — used to
@@ -416,7 +420,8 @@ def _format_results(data: dict, max_organic: int | None = None) -> str:
             idx += 1
             title = r.get("title", "")
             snippet = r.get("snippet", "")
-            results.append(f"[{idx}] **{title}**\n{snippet}\nURL: {link}")
+            date = f"Date: {r['date']}\n" if show_dates and r.get("date") else ""
+            results.append(f"[{idx}] **{title}**\n{date}{snippet}\nURL: {link}")
         if results:
             header = "## Search Results"
             if filtered_count:
@@ -465,9 +470,15 @@ async def web_search(
 
     provider = selected_search_provider()
     if not valid_search_provider(provider):
-        return "Error: WEB_SEARCH_PROVIDER must be 'serper', 'parallel', or 'keenable'."
-    if provider in ("parallel", "keenable"):
-        search_batch = keenable_search_batch if provider == "keenable" else parallel_search_batch
+        return f"Error: {PROVIDER_ERROR}"
+    if provider != "serper":
+        if provider == "contextdev":
+            queries = distinct_queries(queries)
+        search_batch = {
+            "parallel": parallel_search_batch,
+            "keenable": keenable_search_batch,
+            "contextdev": contextdev_search_batch,
+        }[provider]
         datas = await search_batch(
             queries,
             num_results=num_results,
@@ -487,11 +498,14 @@ async def web_search(
                         datas[0].get("organic") or [], set(), num_results,
                     )},
                     max_organic=num_results,
+                    show_dates=provider == "contextdev",
                 ),
             )
         return maybe_overflow(
             "web_search",
-            _format_parallel_query_results(queries, datas, num_results),
+            _format_parallel_query_results(
+                queries, datas, num_results, show_dates=provider == "contextdev",
+            ),
         )
 
     if len(queries) == 1:
@@ -508,8 +522,9 @@ async def web_search(
 
 def _format_parallel_query_results(
     queries: list[str], datas: list[dict], max_results: int,
+    *, show_dates: bool = False,
 ) -> str:
-    """Keep the canonical query-labelled output for Parallel MCP and Keenable batches."""
+    """Keep the canonical query-labelled output for batched searches."""
     seen_urls: set[str] = set()
     blocks: list[str] = []
     for query, data in zip(queries, datas, strict=False):
@@ -519,10 +534,10 @@ def _format_parallel_query_results(
         organic = _dedupe_display_organic(
             data.get("organic") or [], seen_urls, max_results,
         )
-        blocks.append(
-            f"## Query: {query}\n\n"
-            f"{_format_results({**data, 'organic': organic}, max_organic=max_results)}"
+        result = _format_results(
+            {**data, "organic": organic}, max_organic=max_results, show_dates=show_dates,
         )
+        blocks.append(f"## Query: {query}\n\n{result}")
     return "\n\n---\n\n".join(blocks)
 
 

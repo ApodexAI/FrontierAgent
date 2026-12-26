@@ -127,6 +127,17 @@ def test_search_credentials_are_checked_when_the_profile_binds_the_web_tools():
     assert keenable.ok
     assert [issue.code for issue in keenable.warnings] == ["missing_jina_api_key"]
 
+    for key in ("", "  ", "${CONTEXT_DEV_API_KEY}", "bad\nkey", "invalid value", "fixture-key"):
+        contextdev = inspect_runtime_config(
+            cfg,
+            profile=_profile(tool_names=("web_search",)),
+            environ={"WEB_SEARCH_PROVIDER": "ContextDev", "CONTEXT_DEV_API_KEY": key},
+        )
+        assert contextdev.ok
+        expected = [] if key == "fixture-key" else ["missing_context_dev_api_key"]
+        assert [issue.code for issue in contextdev.warnings] == expected
+        assert "fixture-key" not in format_runtime_config_status(contextdev)
+
     invalid_provider = inspect_runtime_config(
         cfg,
         profile=_profile(tool_names=_WEB_TOOLS),

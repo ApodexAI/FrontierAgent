@@ -79,6 +79,9 @@ way; it supports up to 50 results per query. Without a key it uses Keenable's
 keyless, rate-limited endpoint. With `KEENABLE_API_KEY` set, searches go
 through your Keenable account with higher limits and use that account's
 credits.
+For [Context.dev](https://docs.context.dev/search/web), set both
+`WEB_SEARCH_PROVIDER=contextdev` and `CONTEXT_DEV_API_KEY`. Searches consume
+credits. There is no anonymous fallback or automatic retry.
 `APODEX_ENV_FILE=/path/to/file` points the CLI at a different file.
 
 Rules for the file:

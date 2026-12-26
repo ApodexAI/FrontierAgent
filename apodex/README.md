@@ -94,6 +94,8 @@ cp .env.example .env
 # results per query. It is keyless and rate-limited by default; with
 # KEENABLE_API_KEY, searches go through your Keenable account with higher
 # limits and use that account's credits.
+# For Context.dev set WEB_SEARCH_PROVIDER=contextdev and CONTEXT_DEV_API_KEY.
+# Searches use credits; see the main README for language and time filters.
 # Page fetch uses JINA_API_KEY.
 
 # Interactive TUI, Stateful ReAct, against another repository

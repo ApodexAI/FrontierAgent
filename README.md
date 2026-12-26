@@ -175,6 +175,20 @@ account with higher limits and use that account's
 per query and does not support the tool's custom region, language, or time
 filters; choose Serper when those are needed.
 
+Set `WEB_SEARCH_PROVIDER=contextdev` and `CONTEXT_DEV_API_KEY` to use
+[Context.dev](https://docs.context.dev/search/web) instead. Each distinct
+query in a tool call sends one request, with no redirects, retries or fallback.
+The [rate](https://docs.context.dev/pricing) is 1 credit per 10 web results,
++1 with highlights. Highlights are off. The tool requests 10 to 100 candidates
+per query, at least 10 so it can filter and deduplicate before applying the
+display limit. A timed-out request may still use credits.
+
+`hl` filters the language of the pages (default English); `gl=us` is the
+default placeholder, not a country restriction. `tbs=qdr:h`, `qdr:d`, `qdr:w`,
+`qdr:m` and `qdr:y` restrict publication time to the last hour, day, week,
+30 days or 365 days in UTC. Undated results are excluded by a time filter.
+Choose Serper for custom regions, locations, pagination or autocorrection.
+
 Start the TUI:
 
 ```bash
