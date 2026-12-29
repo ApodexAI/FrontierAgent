@@ -59,3 +59,29 @@ def test_wheel_ships_the_registry_next_to_its_loader() -> None:
     assert force_include["config/providers.yaml"] == "frontier_agent/infra/providers.yaml"
     # The loader resolves the packaged copy relative to its own package.
     assert providers.__package__ == "frontier_agent.infra"
+
+
+def test_atlascloud_provider_expands_from_the_environment(monkeypatch) -> None:
+    monkeypatch.delenv("FRONTIER_AGENT_PROVIDERS_PATH", raising=False)
+    monkeypatch.setenv("ATLASCLOUD_API_KEY", "test-key")
+    monkeypatch.delenv("ATLASCLOUD_BASE_URL", raising=False)
+
+    entry = providers.load_providers(refresh=True)["atlascloud"]
+
+    assert entry["type"] == "openai_compat"
+    assert entry["api_key"] == "test-key"
+    assert entry["base_url"] == "https://api.atlascloud.ai/v1"
+
+    monkeypatch.setenv("ATLASCLOUD_BASE_URL", "https://proxy.example/v1")
+    assert providers.load_providers(refresh=True)["atlascloud"]["base_url"] == (
+        "https://proxy.example/v1"
+    )
+    providers._reset_cache()
+
+
+def test_atlascloud_provider_metadata_names_env_vars_only() -> None:
+    meta = providers.provider_metadata("atlascloud")
+
+    assert meta.provider_type == "openai_compat"
+    assert meta.api_key_env == "ATLASCLOUD_API_KEY"
+    assert meta.base_url_env == "ATLASCLOUD_BASE_URL"
